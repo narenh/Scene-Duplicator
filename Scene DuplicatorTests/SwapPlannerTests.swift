@@ -345,7 +345,7 @@ import Testing
     @Test func identicalExistingActionIsSkipped() {
         let s = scene("Bath", [write(tub.powerID, .bool(true)), write(tub2.powerID, .bool(true))])
         let plan = SwapPlanner.plan(home([tub, tub2], [s]), old: tub.id, new: tub2.id)
-        #expect(plan.actionSets[0].items[0].outcome == .alreadyPresent(newCharacteristicID: tub2.powerID))
+        #expect(plan.actionSets[0].items[0].outcome == .alreadyPresent(newCharacteristicID: tub2.powerID, value: .bool(true)))
         #expect(plan.adds.isEmpty)
         #expect(!plan.isExecutable, "nothing left to add")
     }
@@ -353,7 +353,7 @@ import Testing
     @Test func identicalExistingActionWithDifferentEncodingIsSkipped() {
         let s = scene("Bath", [write(tub.powerID, .bool(true)), write(tub2.powerID, .int(1))])
         let plan = SwapPlanner.plan(home([tub, tub2], [s]), old: tub.id, new: tub2.id)
-        #expect(plan.actionSets[0].items[0].outcome == .alreadyPresent(newCharacteristicID: tub2.powerID))
+        #expect(plan.actionSets[0].items[0].outcome == .alreadyPresent(newCharacteristicID: tub2.powerID, value: .bool(true)))
     }
 
     @Test func skipsMixWithAdds() {

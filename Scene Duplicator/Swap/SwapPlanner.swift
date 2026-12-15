@@ -43,7 +43,7 @@ nonisolated enum PlanOutcome: Codable, Hashable, Sendable {
     /// Add an action writing `value` to the new accessory's characteristic.
     case add(newCharacteristicID: UUID, value: ActionValue)
     /// The new accessory already has the same action here.
-    case alreadyPresent(newCharacteristicID: UUID)
+    case alreadyPresent(newCharacteristicID: UUID, value: ActionValue)
     /// The new accessory already has an action here with a different value.
     case conflict(newCharacteristicID: UUID, existing: ActionValue?)
     case blocked(BlockReason)
@@ -258,7 +258,7 @@ nonisolated enum SwapPlanner {
 
         if let present = existing[newCharacteristic.id], !present.isEmpty {
             if present.count == 1, let existingValue = present[0].value, existingValue.matches(value) {
-                return .alreadyPresent(newCharacteristicID: newCharacteristic.id)
+                return .alreadyPresent(newCharacteristicID: newCharacteristic.id, value: value)
             }
             return .conflict(newCharacteristicID: newCharacteristic.id, existing: present.first?.value)
         }
@@ -309,7 +309,7 @@ nonisolated enum SwapPlanner {
 nonisolated extension PlanOutcome {
     var targetCharacteristicID: UUID? {
         switch self {
-        case .add(let id, _), .alreadyPresent(let id), .conflict(let id, _): return id
+        case .add(let id, _), .alreadyPresent(let id, _), .conflict(let id, _): return id
         case .blocked: return nil
         }
     }
