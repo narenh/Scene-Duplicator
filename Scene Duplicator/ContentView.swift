@@ -79,6 +79,15 @@ struct ContentView: View {
                 }
             }
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if let home = homeManager.selectedHome {
+                        NavigationLink {
+                            SwapView(home: home)
+                        } label: {
+                            Image(systemName: "arrow.left.arrow.right")
+                        }
+                    }
+                }
                 ToolbarItem(placement: .principal) {
                     if !homeManager.homes.isEmpty {
                         Menu {
