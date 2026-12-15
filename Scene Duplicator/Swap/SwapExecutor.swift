@@ -64,6 +64,8 @@ nonisolated struct SwapRunReport: Sendable {
     var verification: [SetVerification] = []
     /// Unaffected action sets that changed or vanished during the run.
     var otherChanges: [String] = []
+    /// The plan the run used (re-made from the live home), when it got that far.
+    var plan: SwapPlan?
 }
 
 final class SwapExecutor {
@@ -97,7 +99,7 @@ final class SwapExecutor {
             return SwapRunReport(status: .refused("Backup failed: \(error)"))
         }
 
-        var report = SwapRunReport(status: .completed, recordURL: recordURL)
+        var report = SwapRunReport(status: .completed, recordURL: recordURL, plan: fresh)
         var done: [(PlannedAdd, UUID)] = []
         for add in fresh.adds {
             do {

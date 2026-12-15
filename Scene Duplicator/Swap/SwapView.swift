@@ -42,7 +42,8 @@ struct SwapView: View {
             .disabled(running)
 
             if let report {
-                RunReportSections(report: report, plan: plan)
+                RunReportSections(report: report, plan: report.plan ?? plan,
+                                  newAccessoryName: snapshot?.accessory((report.plan ?? plan)?.newAccessoryID ?? UUID())?.name ?? "")
             } else if let plan {
                 PlanSections(plan: plan, newAccessoryName: snapshot?.accessory(plan.newAccessoryID)?.name ?? "")
                 Section {
@@ -169,6 +170,16 @@ struct PlanSections: View {
                 }
             }
         }
+        EditInHomeSection(plan: plan, newAccessoryName: newAccessoryName)
+    }
+}
+
+/// Automation actions to add by hand and automations that reference the old accessory.
+struct EditInHomeSection: View {
+    let plan: SwapPlan
+    let newAccessoryName: String
+
+    var body: some View {
         if !plan.triggerReferences.isEmpty || !plan.manualItems.isEmpty {
             Section {
                 ForEach(plan.manualItems, id: \.item.oldActionID) { entry in
@@ -237,6 +248,7 @@ struct PlanItemRow: View {
 struct RunReportSections: View {
     let report: SwapRunReport
     let plan: SwapPlan?
+    let newAccessoryName: String
 
     var body: some View {
         Section {
@@ -279,6 +291,9 @@ struct RunReportSections: View {
             Section("Other changes") {
                 ForEach(report.otherChanges, id: \.self) { Text($0) }
             }
+        }
+        if let plan {
+            EditInHomeSection(plan: plan, newAccessoryName: newAccessoryName)
         }
     }
 

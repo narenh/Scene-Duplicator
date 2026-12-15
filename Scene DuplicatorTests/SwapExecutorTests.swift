@@ -412,6 +412,18 @@ final class MemoryStore: RecordStoring {
         #expect(fake.home.actionSet(press) == h.actionSet(press))
     }
 
+    @Test func runReportCarriesManualItemsForTheResultScreen() async {
+        let (h, _, press) = fixture()
+        let report = await SwapExecutor(writer: FakeHome(h), store: MemoryStore()).run(SwapPlanner.plan(h, old: tub.id, new: tub2.id))
+        #expect(report.status == .completed)
+        let manual = report.plan?.manualItems ?? []
+        #expect(manual.count == 1)
+        #expect(manual.first?.set.actionSetID == press)
+        #expect(manual.first?.set.displayName == "Bathroom Switch Single Press 2")
+        #expect(manual.first?.item.outcome == .manual(newCharacteristicID: tub2.powerID, value: .bool(false)))
+        #expect(manual.first?.item.characteristicName == "Power State")
+    }
+
     @Test func manualOnlyPlanIsRefusedByExecutor() async {
         let press = scene("", kind: .automation, triggers: ["Press"], [write(tub.powerID, .bool(false))])
         let h = home([tub, tub2], [press])
