@@ -45,6 +45,8 @@ nonisolated struct ExpectedAction: Codable, Hashable, Sendable {
     var characteristicName: String
     var value: ActionValue
     var addedByRun: Bool
+    /// Left for the user to add in the Home app. Optional so older records still load.
+    var manual: Bool?
 }
 
 nonisolated enum RecordOutcome: Codable, Hashable, Sendable {
@@ -98,18 +100,19 @@ nonisolated struct SwapRecord: Codable, Hashable, Sendable {
 
         expectedActions = plan.actionSets.flatMap { set in
             set.items.compactMap { item -> ExpectedAction? in
-                let target: (UUID, ActionValue, Bool)?
+                let target: (UUID, ActionValue, Bool, Bool)?
                 switch item.outcome {
-                case .add(let id, let value): target = (id, value, true)
-                case .alreadyPresent(let id, let value): target = (id, value, false)
+                case .add(let id, let value): target = (id, value, true, false)
+                case .alreadyPresent(let id, let value): target = (id, value, false, false)
+                case .manual(let id, let value): target = (id, value, false, true)
                 case .conflict, .blocked: target = nil
                 }
-                guard let (cid, value, added) = target else { return nil }
+                guard let (cid, value, added, manual) = target else { return nil }
                 let location = index[cid]
                 return ExpectedAction(actionSetID: set.actionSetID, actionSetName: set.displayName, characteristicID: cid,
                                       serviceName: location?.service.name ?? item.serviceName,
                                       characteristicName: location?.characteristic.name ?? item.characteristicName,
-                                      value: value, addedByRun: added)
+                                      value: value, addedByRun: added, manual: manual ? true : nil)
             }
         }
     }

@@ -85,16 +85,48 @@ import Testing
 
     // MARK: Automations
 
-    @Test func automationOwnedActionSetsAreIncluded() throws {
-        let owned = scene("", kind: .automation, triggers: ["Sunset"], [write(tub.powerID, .bool(true))])
-        let h = home([tub, tub2], [owned], triggers: [trigger("Sunset", sets: [owned.id])])
+    @Test func automationOwnedActionSetsBecomeManualItems() throws {
+        let owned = scene("", kind: .automation, triggers: ["Bathroom Switch Single Press 2"], [write(tub.powerID, .bool(false))])
+        let h = home([tub, tub2], [owned], triggers: [trigger("Bathroom Switch Single Press 2", sets: [owned.id])])
         let plan = SwapPlanner.plan(h, old: tub.id, new: tub2.id)
-        #expect(plan.isExecutable)
         let set = try #require(plan.actionSets.first)
         #expect(set.kind == .automation)
-        #expect(set.displayName == "Sunset")
-        #expect(plan.adds == [PlannedAdd(actionSetID: owned.id, characteristicID: tub2.powerID, value: .bool(true))])
+        #expect(set.displayName == "Bathroom Switch Single Press 2")
+        #expect(set.items[0].outcome == .manual(newCharacteristicID: tub2.powerID, value: .bool(false)))
+        #expect(plan.adds.isEmpty, "automation-owned sets are never written")
+        #expect(plan.manualItems.count == 1)
+        #expect(plan.manualItems[0].set.actionSetID == owned.id)
+        #expect(plan.blockingItemCount == 0, "manual items don't block")
+        #expect(!plan.isExecutable, "manual-only plans offer nothing to execute")
         #expect(plan.triggerReferences.isEmpty, "running a set is not a trigger reference")
+    }
+
+    @Test func mixedPlanExecutesOnlyScenes() {
+        let bath = scene("Bath", [write(tub.powerID, .bool(true))])
+        let night = scene("Good Night", kind: .builtIn, [write(tub.powerID, .bool(false))])
+        let press = scene("", kind: .automation, triggers: ["Single Press"], [write(tub.powerID, .bool(true))])
+        let hold = scene("", kind: .automation, triggers: ["Long Press"], [write(tub.powerID, .bool(false))])
+        let plan = SwapPlanner.plan(home([tub, tub2], [bath, night, press, hold]), old: tub.id, new: tub2.id)
+        #expect(plan.isExecutable)
+        #expect(Set(plan.adds.map(\.actionSetID)) == [bath.id, night.id])
+        #expect(Set(plan.manualItems.map(\.set.actionSetID)) == [press.id, hold.id])
+        #expect(plan.manualItems.first { $0.set.actionSetID == hold.id }!.item.outcome == .manual(newCharacteristicID: tub2.powerID, value: .bool(false)))
+    }
+
+    @Test func automationAlreadyHavingTheActionIsNotManual() {
+        let done = scene("", kind: .automation, triggers: ["Press"], [write(tub.powerID, .bool(true)), write(tub2.powerID, .bool(true))])
+        let plan = SwapPlanner.plan(home([tub, tub2], [done]), old: tub.id, new: tub2.id)
+        #expect(plan.manualItems.isEmpty)
+        #expect(plan.actionSets[0].items[0].outcome == .alreadyPresent(newCharacteristicID: tub2.powerID, value: .bool(true)))
+    }
+
+    @Test func automationProblemsStillBlock() {
+        // An automation whose action can't be matched still blocks: it needs a look before anything runs.
+        let conflict = scene("", kind: .automation, triggers: ["Press"], [write(tub.powerID, .bool(true)), write(tub2.powerID, .bool(false))])
+        let bath = scene("Bath", [write(tub.powerID, .bool(true))])
+        let plan = SwapPlanner.plan(home([tub, tub2], [conflict, bath]), old: tub.id, new: tub2.id)
+        #expect(!plan.isExecutable)
+        #expect(plan.blockingItemCount == 1)
     }
 
     @Test func scenesSortBeforeAutomations() {
@@ -313,8 +345,8 @@ import Testing
             PlannedAdd(actionSetID: cozy.id, characteristicID: fan(new, T.rotationSpeed), value: .double(25)),
             PlannedAdd(actionSetID: cozy.id, characteristicID: light(new, T.powerState), value: .bool(true)),
             PlannedAdd(actionSetID: cozy.id, characteristicID: light(new, T.brightness), value: .int(30)),
-            PlannedAdd(actionSetID: auto.id, characteristicID: light(new, T.powerState), value: .bool(false)),
         ])
+        #expect(plan.manualItems.map(\.item.outcome) == [.manual(newCharacteristicID: light(new, T.powerState), value: .bool(false))])
         // Items follow the accessory's service order: fan first, then light.
         #expect(plan.actionSets.first { $0.actionSetID == cozy.id }!.items.map(\.characteristicName) == ["Active", "Speed", "Power State", "Brightness"])
     }

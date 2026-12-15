@@ -32,6 +32,9 @@ final class FakeHome: HomeWriting {
 
     init(_ home: HomeSnapshot) { self.home = home }
 
+    /// Writes the executor made to automation-owned sets. Must stay empty.
+    var automationWrites = 0
+
     func snapshot() async throws -> HomeSnapshot {
         if failSnapshotAfterAdds && addCalls > 0 { throw FakeError(description: "snapshot failed") }
         return home
@@ -45,6 +48,11 @@ final class FakeHome: HomeWriting {
         if n == failAddAt { throw FakeError(description: "add \(n) failed") }
         if n == hangAddAt { try await Task.sleep(for: .seconds(3600)); throw CancellationError() }
         guard let i = home.actionSets.firstIndex(where: { $0.id == actionSetID }) else { throw FakeError(description: "no set") }
+        if home.actionSets[i].kind == .automation {
+            // What real HomeKit does for third-party apps.
+            automationWrites += 1
+            throw FakeError(description: "Missing entitlement for API")
+        }
         if home.actionSets[i].actions.contains(where: { $0.characteristicID == characteristicID }) {
             throw FakeError(description: "duplicate action")  // HomeKit refuses two actions on one characteristic
         }
@@ -87,12 +95,13 @@ final class MemoryStore: RecordStoring {
     let tub2 = onOffSwitch("Tub 2")
     let lamp = onOffSwitch("Lamp")
 
-    /// Four scenes with Tub, one without, plus a Tub-triggered automation.
+    /// Four scenes with Tub, an automation-owned set with Tub, a scene without, and a Tub-triggered automation.
     func fixture() -> HomeSnapshot {
         home([tub, tub2, lamp], [
             scene("A", [write(tub.powerID, .bool(true)), write(lamp.powerID, .bool(true))]),
             scene("B", [write(tub.powerID, .bool(false)), otherAction()]),
             scene("C", [write(tub.powerID, .bool(true))]),
+            scene("D", kind: .builtIn, [write(tub.powerID, .bool(true))]),
             scene("", kind: .automation, triggers: ["Sunset"], [write(tub.powerID, .bool(true))]),
             scene("Lamp only", [write(lamp.powerID, .bool(false))]),
         ], triggers: [trigger("When Tub turns on", events: [tub.powerID])])
@@ -116,14 +125,17 @@ final class MemoryStore: RecordStoring {
         #expect(report.status == .completed)
         #expect(report.added.count == 4)
         #expect(report.rollback.isEmpty)
-        #expect(report.verification.count == 4)
+        #expect(report.verification.count == 5, "the automation set is checked as unchanged too")
         #expect(report.verification.allSatisfy { $0.ok })
         #expect(report.otherChanges.isEmpty)
         let byName = Dictionary(uniqueKeysWithValues: fake.home.actionSets.map { ($0.name + $0.triggerNames.joined(), $0) })
         #expect(newActions(fake.home)[byName["A"]!.id] == .bool(true))
         #expect(newActions(fake.home)[byName["B"]!.id] == .bool(false))
         #expect(newActions(fake.home)[byName["C"]!.id] == .bool(true))
-        #expect(newActions(fake.home)[byName["Sunset"]!.id] == .bool(true))
+        #expect(newActions(fake.home)[byName["D"]!.id] == .bool(true))
+        #expect(newActions(fake.home)[byName["Sunset"]!.id] == nil, "automation-owned set left for the user")
+        #expect(fake.automationWrites == 0)
+        #expect(store.saved[1].expectedActions.contains { $0.actionSetID == byName["Sunset"]!.id && $0.manual == true })
         #expect(newActions(fake.home)[byName["Lamp only"]!.id] == nil)
         // Old accessory's actions are left alone.
         for s in h.actionSets {
@@ -144,7 +156,15 @@ final class MemoryStore: RecordStoring {
         let again = SwapPlanner.plan(fake.home, old: tub.id, new: tub2.id)
         #expect(again.adds.isEmpty)
         #expect(!again.isExecutable)
-        #expect(again.actionSets.allSatisfy { $0.items.allSatisfy { if case .alreadyPresent = $0.outcome { true } else { false } } })
+        for set in again.actionSets {
+            for item in set.items {
+                switch item.outcome {
+                case .alreadyPresent: #expect(set.kind != .automation)
+                case .manual: #expect(set.kind == .automation)
+                default: Issue.record("\(item.outcome)")
+                }
+            }
+        }
     }
 
     @Test func refusesUnexecutablePlanWithoutWriting() async {
@@ -292,7 +312,7 @@ final class MemoryStore: RecordStoring {
         let report = await SwapExecutor(writer: fake, store: store).run(SwapPlanner.plan(h, old: tub.id, new: tub2.id))
         #expect(report.status == .completedWithProblems)
         let bad = report.verification.filter { !$0.ok }
-        #expect(bad.count == 3, "A, C and Sunset wanted On; B wanted Off and got Off")
+        #expect(bad.count == 3, "A, C and D wanted On; B wanted Off and got Off")
         #expect(bad.allSatisfy { $0.problems == ["Tub 2 Power State: Off, expected On"] })
         #expect(store.saved.last?.outcome == .completed(verified: false))
     }
@@ -300,7 +320,7 @@ final class MemoryStore: RecordStoring {
     @Test func verificationCatchesOtherSetsChangingDuringRun() async {
         let h = fixture()
         let fake = FakeHome(h)
-        let lampOnly = h.actionSets[4].id
+        let lampOnly = h.actionSets.first { $0.name == "Lamp only" }!.id
         fake.beforeAdd = { n in
             if n == 1, let i = fake.home.actionSets.firstIndex(where: { $0.id == lampOnly }) {
                 fake.home.actionSets[i].actions[0].value = .bool(true)
@@ -371,6 +391,89 @@ final class MemoryStore: RecordStoring {
     }
 }
 
+@MainActor @Suite struct ManualAutomationTests {
+    let tub = onOffSwitch("Tub", reachable: false)
+    let tub2 = onOffSwitch("Tub 2")
+
+    func fixture() -> (HomeSnapshot, scene: UUID, press: UUID) {
+        let bath = scene("Bath", [write(tub.powerID, .bool(true))])
+        let press = scene("", kind: .automation, triggers: ["Bathroom Switch Single Press 2"], [write(tub.powerID, .bool(false))])
+        return (home([tub, tub2], [bath, press], triggers: [trigger("Bathroom Switch Single Press 2", sets: [press.id])]), bath.id, press.id)
+    }
+
+    @Test func automationSetsNeverReachTheExecutor() async {
+        let (h, bath, press) = fixture()
+        let fake = FakeHome(h)
+        let report = await SwapExecutor(writer: fake, store: MemoryStore()).run(SwapPlanner.plan(h, old: tub.id, new: tub2.id))
+        #expect(report.status == .completed)
+        #expect(report.added.map(\.actionSetID) == [bath])
+        #expect(fake.automationWrites == 0)
+        #expect(fake.addCalls == 1)
+        #expect(fake.home.actionSet(press) == h.actionSet(press))
+    }
+
+    @Test func manualOnlyPlanIsRefusedByExecutor() async {
+        let press = scene("", kind: .automation, triggers: ["Press"], [write(tub.powerID, .bool(false))])
+        let h = home([tub, tub2], [press])
+        let fake = FakeHome(h), store = MemoryStore()
+        let report = await SwapExecutor(writer: fake, store: store).run(SwapPlanner.plan(h, old: tub.id, new: tub2.id))
+        guard case .refused = report.status else { Issue.record("\(report.status)"); return }
+        #expect(fake.addCalls == 0)
+        #expect(store.saved.isEmpty)
+    }
+
+    /// Stage 1, then the Home app removes the old accessory and its actions.
+    func afterStageOne() async -> (SwapRecord, HomeSnapshot, UUID) {
+        let (h, _, press) = fixture()
+        let fake = FakeHome(h), store = MemoryStore()
+        _ = await SwapExecutor(writer: fake, store: store).run(SwapPlanner.plan(h, old: tub.id, new: tub2.id))
+        var after = fake.home
+        let oldIDs = Set(tub.services.flatMap { $0.characteristics.map(\.id) })
+        after.accessories.removeAll { $0.id == tub.id }
+        for i in after.actionSets.indices { after.actionSets[i].actions.removeAll { $0.characteristicID.map(oldIDs.contains) ?? false } }
+        return (store.saved.last!, after, press)
+    }
+
+    @Test func checkReportsManualItemNotDone() async {
+        let (record, after, press) = await afterStageOne()
+        let report = PostRemovalCheck.check(record, against: after)
+        let set = report.sets.first { $0.actionSetID == press }!
+        #expect(set.manual)
+        #expect(set.name == "Bathroom Switch Single Press 2")
+        #expect(set.problems == ["Missing: Switch Power State"])
+        #expect(!report.allActionsPresent)
+        #expect(report.sets.first { $0.actionSetID != press }!.ok)
+    }
+
+    @Test func checkReportsManualItemDone() async {
+        let (record, after, press) = await afterStageOne()
+        var h = after
+        let i = h.actionSets.firstIndex { $0.id == press }!
+        h.actionSets[i].actions.append(write(tub2.powerID, .bool(false)))  // the user's edit in Home
+        let report = PostRemovalCheck.check(record, against: h)
+        #expect(report.sets.first { $0.actionSetID == press }!.ok)
+        #expect(report.allActionsPresent)
+    }
+
+    @Test func checkReportsManualItemWithWrongValue() async {
+        let (record, after, press) = await afterStageOne()
+        var h = after
+        let i = h.actionSets.firstIndex { $0.id == press }!
+        h.actionSets[i].actions.append(write(tub2.powerID, .bool(true)))
+        let report = PostRemovalCheck.check(record, against: h)
+        #expect(report.sets.first { $0.actionSetID == press }!.problems == ["Switch Power State: On, expected Off"])
+    }
+
+    @Test func olderRecordsWithoutManualFieldStillLoad() throws {
+        let (h, _, _) = fixture()
+        let r = SwapRecord(home: h, plan: SwapPlanner.plan(h, old: tub.id, new: tub2.id))
+        var json = try JSONSerialization.jsonObject(with: FileRecordStore.encoder.encode(r)) as! [String: Any]
+        json["expectedActions"] = (json["expectedActions"] as! [[String: Any]]).map { var e = $0; e.removeValue(forKey: "manual"); return e }
+        let loaded = try FileRecordStore.decoder.decode(SwapRecord.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(loaded.expectedActions.allSatisfy { $0.manual == nil })
+    }
+}
+
 @MainActor @Suite struct SwapRecordTests {
     let tub = onOffSwitch("Tub", reachable: false)
     let tub2 = onOffSwitch("Tub 2")
@@ -391,9 +494,10 @@ final class MemoryStore: RecordStoring {
         #expect(bathBackup.actions[0].accessoryName == "Tub" && bathBackup.actions[0].value == .bool(true))
         #expect(bathBackup.actions[1].summary == "Play Rain")
         #expect(r.expectedActions.count == 3)
-        #expect(r.expectedActions.filter(\.addedByRun).count == 2)
+        #expect(r.expectedActions.filter(\.addedByRun).count == 1, "Bath only: Night already has it, Sunset is manual")
         #expect(r.expectedActions.contains { $0.actionSetID == b.id && !$0.addedByRun && $0.value == .bool(false) })
-        #expect(r.expectedActions.contains { $0.actionSetID == auto.id && $0.actionSetName == "Sunset" })
+        #expect(r.expectedActions.contains { $0.actionSetID == auto.id && $0.actionSetName == "Sunset" && $0.manual == true && !$0.addedByRun })
+        #expect(r.expectedActions.filter { $0.manual == true }.count == 1)
         #expect(r.flaggedTriggers.map(\.triggerID) == [flagged.id])
     }
 

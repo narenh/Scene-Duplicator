@@ -14,6 +14,8 @@ nonisolated struct PostRemovalSet: Hashable, Sendable, Identifiable {
     var exists: Bool
     var problems: [String]
     var checkedActions: Int
+    /// Actions here were left for the user to add in the Home app.
+    var manual: Bool = false
     var ok: Bool { exists && problems.isEmpty }
     var id: UUID { actionSetID }
 }
@@ -45,8 +47,10 @@ nonisolated enum PostRemovalCheck {
         let sets: [PostRemovalSet] = order.map { setID in
             let expected = byID[setID] ?? []
             let name = expected.first?.actionSetName ?? ""
+            let manual = expected.contains { $0.manual == true }
             guard let set = home.actionSet(setID) else {
-                return PostRemovalSet(actionSetID: setID, name: name, exists: false, problems: ["Action set missing"], checkedActions: expected.count)
+                return PostRemovalSet(actionSetID: setID, name: name, exists: false, problems: ["Action set missing"],
+                                      checkedActions: expected.count, manual: manual)
             }
             var problems: [String] = []
             for e in expected {
@@ -62,7 +66,8 @@ nonisolated enum PostRemovalCheck {
                     problems.append("\(label): unreadable")
                 }
             }
-            return PostRemovalSet(actionSetID: setID, name: name, exists: true, problems: problems, checkedActions: expected.count)
+            return PostRemovalSet(actionSetID: setID, name: name, exists: true, problems: problems,
+                                  checkedActions: expected.count, manual: manual)
         }
 
         let triggers = record.flaggedTriggers.map { ref in

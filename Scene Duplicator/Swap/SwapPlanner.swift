@@ -44,13 +44,16 @@ nonisolated enum PlanOutcome: Codable, Hashable, Sendable {
     case add(newCharacteristicID: UUID, value: ActionValue)
     /// The new accessory already has the same action here.
     case alreadyPresent(newCharacteristicID: UUID, value: ActionValue)
+    /// The user adds this in the Home app: third-party apps can't write
+    /// automation-owned action sets (HomeKit error 80, missing entitlement).
+    case manual(newCharacteristicID: UUID, value: ActionValue)
     /// The new accessory already has an action here with a different value.
     case conflict(newCharacteristicID: UUID, existing: ActionValue?)
     case blocked(BlockReason)
 
     var isBlocking: Bool {
         switch self {
-        case .add, .alreadyPresent: return false
+        case .add, .alreadyPresent, .manual: return false
         case .conflict, .blocked: return true
         }
     }
@@ -127,6 +130,16 @@ nonisolated struct SwapPlan: Codable, Hashable, Sendable {
         }
     }
 
+    /// Actions the user has to add by hand in the Home app.
+    var manualItems: [(set: ActionSetPlan, item: PlanItem)] {
+        actionSets.flatMap { set in
+            set.items.compactMap { item in
+                if case .manual = item.outcome { return (set, item) }
+                return nil
+            }
+        }
+    }
+
     var blockingItemCount: Int {
         actionSets.reduce(0) { $0 + $1.items.filter { $0.outcome.isBlocking }.count }
     }
@@ -168,7 +181,10 @@ nonisolated enum SwapPlanner {
             var items: [PlanItem] = []
             for action in oldActions {
                 guard let cid = action.characteristicID, let location = index[cid] else { continue }
-                let outcome = outcome(for: action, at: location, old: old, new: new, existing: existingNew)
+                var outcome = outcome(for: action, at: location, old: old, new: new, existing: existingNew)
+                if set.kind == .automation, case .add(let cid, let value) = outcome {
+                    outcome = .manual(newCharacteristicID: cid, value: value)
+                }
                 items.append(PlanItem(
                     oldActionID: action.id,
                     oldCharacteristicID: cid,
@@ -309,7 +325,7 @@ nonisolated enum SwapPlanner {
 nonisolated extension PlanOutcome {
     var targetCharacteristicID: UUID? {
         switch self {
-        case .add(let id, _), .alreadyPresent(let id, _), .conflict(let id, _): return id
+        case .add(let id, _), .alreadyPresent(let id, _), .manual(let id, _), .conflict(let id, _): return id
         case .blocked: return nil
         }
     }

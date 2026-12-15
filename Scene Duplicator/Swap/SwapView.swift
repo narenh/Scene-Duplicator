@@ -44,7 +44,7 @@ struct SwapView: View {
             if let report {
                 RunReportSections(report: report, plan: plan)
             } else if let plan {
-                PlanSections(plan: plan)
+                PlanSections(plan: plan, newAccessoryName: snapshot?.accessory(plan.newAccessoryID)?.name ?? "")
                 Section {
                     Button {
                         confirming = true
@@ -78,7 +78,7 @@ struct SwapView: View {
                 .disabled(running)
             }
         }
-        .confirmationDialog("Add \(plan?.adds.count ?? 0) actions to \(Set(plan?.adds.map(\.actionSetID) ?? []).count) scenes and automations?",
+        .confirmationDialog("Add \(plan?.adds.count ?? 0) actions to \(Set(plan?.adds.map(\.actionSetID) ?? []).count) scenes?",
                             isPresented: $confirming, titleVisibility: .visible) {
             Button("Add") { execute() }
             Button("Cancel", role: .cancel) {}
@@ -135,6 +135,16 @@ struct AccessoryLabel: View {
 
 struct PlanSections: View {
     let plan: SwapPlan
+    let newAccessoryName: String
+
+    /// Sets with something other than manual items, shown as adds.
+    private var writtenSets: [ActionSetPlan] {
+        plan.actionSets.compactMap { set in
+            var set = set
+            set.items.removeAll { if case .manual = $0.outcome { true } else { false } }
+            return set.items.isEmpty ? nil : set
+        }
+    }
 
     var body: some View {
         if !plan.errors.isEmpty {
@@ -147,7 +157,7 @@ struct PlanSections: View {
         if plan.errors.isEmpty && plan.actionSets.isEmpty {
             Section { Text("No scenes or automations").foregroundStyle(.secondary) }
         }
-        ForEach(plan.actionSets, id: \.actionSetID) { set in
+        ForEach(writtenSets, id: \.actionSetID) { set in
             Section {
                 ForEach(set.items, id: \.oldActionID) { item in
                     PlanItemRow(item: item)
@@ -159,8 +169,21 @@ struct PlanSections: View {
                 }
             }
         }
-        if !plan.triggerReferences.isEmpty {
+        if !plan.triggerReferences.isEmpty || !plan.manualItems.isEmpty {
             Section {
+                ForEach(plan.manualItems, id: \.item.oldActionID) { entry in
+                    if case .manual(_, let value) = entry.item.outcome {
+                        Label {
+                            VStack(alignment: .leading) {
+                                Text(entry.set.displayName)
+                                Text("\(newAccessoryName) · \(entry.item.characteristicName) → \(value.description)")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "hand.point.right.fill").foregroundStyle(.orange)
+                        }
+                    }
+                }
                 ForEach(plan.triggerReferences, id: \.triggerID) { ref in
                     Label {
                         VStack(alignment: .leading) {
@@ -197,6 +220,9 @@ struct PlanItemRow: View {
             case .alreadyPresent(_, let value):
                 Text(value.description).monospacedDigit().foregroundStyle(.secondary)
                 Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
+            case .manual(_, let value):
+                Text(value.description).monospacedDigit()
+                Image(systemName: "hand.point.right.fill").foregroundStyle(.orange)
             case .conflict(_, let existing):
                 Text("\(item.oldValue?.description ?? "?") ≠ \(existing?.description ?? "?")")
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
@@ -369,7 +395,7 @@ struct PostRemovalView: View {
                 }
                 Section("Scenes and automations") {
                     ForEach(report.sets) { s in
-                        VerificationRow(name: "\(s.name) (\(s.checkedActions))", problems: s.problems)
+                        VerificationRow(name: "\(s.manual ? "✋ " : "")\(s.name) (\(s.checkedActions))", problems: s.problems)
                     }
                 }
                 if !report.triggers.isEmpty {
