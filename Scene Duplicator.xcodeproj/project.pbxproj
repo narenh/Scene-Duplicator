@@ -6,8 +6,19 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		9B30CB562FE1DA50002C5B1A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9B30CB322FE1DA43002C5B1A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9B30CB392FE1DA44002C5B1A;
+			remoteInfo = "Scene Duplicator";
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		9B30CB3A2FE1DA44002C5B1A /* Scene Duplicator.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Scene Duplicator.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		9B30CB502FE1DA50002C5B1A /* Scene DuplicatorTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Scene DuplicatorTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -16,10 +27,22 @@
 			path = "Scene Duplicator";
 			sourceTree = "<group>";
 		};
+		9B30CB512FE1DA50002C5B1A /* Scene DuplicatorTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "Scene DuplicatorTests";
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		9B30CB372FE1DA44002C5B1A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9B30CB542FE1DA50002C5B1A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +56,7 @@
 			isa = PBXGroup;
 			children = (
 				9B30CB3C2FE1DA44002C5B1A /* Scene Duplicator */,
+				9B30CB512FE1DA50002C5B1A /* Scene DuplicatorTests */,
 				9B30CB3B2FE1DA44002C5B1A /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +65,7 @@
 			isa = PBXGroup;
 			children = (
 				9B30CB3A2FE1DA44002C5B1A /* Scene Duplicator.app */,
+				9B30CB502FE1DA50002C5B1A /* Scene DuplicatorTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -70,6 +95,29 @@
 			productReference = 9B30CB3A2FE1DA44002C5B1A /* Scene Duplicator.app */;
 			productType = "com.apple.product-type.application";
 		};
+		9B30CB522FE1DA50002C5B1A /* Scene DuplicatorTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9B30CB582FE1DA50002C5B1A /* Build configuration list for PBXNativeTarget "Scene DuplicatorTests" */;
+			buildPhases = (
+				9B30CB532FE1DA50002C5B1A /* Sources */,
+				9B30CB542FE1DA50002C5B1A /* Frameworks */,
+				9B30CB552FE1DA50002C5B1A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9B30CB572FE1DA50002C5B1A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				9B30CB512FE1DA50002C5B1A /* Scene DuplicatorTests */,
+			);
+			name = "Scene DuplicatorTests";
+			packageProductDependencies = (
+			);
+			productName = "Scene DuplicatorTests";
+			productReference = 9B30CB502FE1DA50002C5B1A /* Scene DuplicatorTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -82,6 +130,10 @@
 				TargetAttributes = {
 					9B30CB392FE1DA44002C5B1A = {
 						CreatedOnToolsVersion = 26.4.1;
+					};
+					9B30CB522FE1DA50002C5B1A = {
+						CreatedOnToolsVersion = 27.1;
+						TestTargetID = 9B30CB392FE1DA44002C5B1A;
 					};
 				};
 			};
@@ -100,12 +152,20 @@
 			projectRoot = "";
 			targets = (
 				9B30CB392FE1DA44002C5B1A /* Scene Duplicator */,
+				9B30CB522FE1DA50002C5B1A /* Scene DuplicatorTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		9B30CB382FE1DA44002C5B1A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9B30CB552FE1DA50002C5B1A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -122,7 +182,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		9B30CB532FE1DA50002C5B1A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		9B30CB572FE1DA50002C5B1A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9B30CB392FE1DA44002C5B1A /* Scene Duplicator */;
+			targetProxy = 9B30CB562FE1DA50002C5B1A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		9B30CB432FE1DA46002C5B1A /* Debug */ = {
@@ -314,6 +389,50 @@
 			};
 			name = Release;
 		};
+		9B30CB592FE1DA50002C5B1A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UC3Y84QJ83;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.canopysf.Scene-DuplicatorTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Scene Duplicator.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Scene Duplicator";
+			};
+			name = Debug;
+		};
+		9B30CB5A2FE1DA50002C5B1A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UC3Y84QJ83;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.4;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.canopysf.Scene-DuplicatorTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Scene Duplicator.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Scene Duplicator";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -331,6 +450,15 @@
 			buildConfigurations = (
 				9B30CB462FE1DA46002C5B1A /* Debug */,
 				9B30CB472FE1DA46002C5B1A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9B30CB582FE1DA50002C5B1A /* Build configuration list for PBXNativeTarget "Scene DuplicatorTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9B30CB592FE1DA50002C5B1A /* Debug */,
+				9B30CB5A2FE1DA50002C5B1A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
