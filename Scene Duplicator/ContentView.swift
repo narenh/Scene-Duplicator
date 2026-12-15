@@ -9,14 +9,33 @@ import SwiftUI
 import HomeKit
 
 struct ContentView: View {
+    
+    // Helper function to get the appropriate SF Symbol for a scene type
+    private func symbolName(for scene: HMActionSet) -> String {
+        switch scene.actionSetType {
+        case HMActionSetTypeWakeUp:
+            return "sunrise.fill"
+        case HMActionSetTypeSleep:
+            return "moon.stars.fill"
+        case HMActionSetTypeHomeDeparture:
+            return "arrow.right.circle.fill"
+        case HMActionSetTypeHomeArrival:
+            return "arrow.down.circle.fill"
+        case HMActionSetTypeUserDefined:
+            return "house.fill"
+        default:
+            return "house.fill"
+        }
+    }
+    
     @State private var homeManager = HomeKitManager()
-    @State private var selectedScene: HMActionSet?
+    @State private var selectedSceneID: UUID?
     @State private var newSceneName = ""
     @State private var showingDuplicateAlert = false
     
     var body: some View {
         NavigationStack {
-            List {
+            List(selection: $selectedSceneID) {
                 if homeManager.isAuthorized {
                     if homeManager.scenes.isEmpty {
                         ContentUnavailableView(
@@ -28,7 +47,7 @@ struct ContentView: View {
                         Section {
                             ForEach(homeManager.scenes, id: \.uniqueIdentifier) { scene in
                                 HStack {
-                                    Image(systemName: "lightbulb.fill")
+                                    Image(systemName: symbolName(for: scene))
                                         .foregroundStyle(.tint)
                                     VStack(alignment: .leading) {
                                         Text(scene.name)
@@ -40,14 +59,15 @@ struct ContentView: View {
                                         }
                                     }
                                 }
-                                .onTapGesture {
-                                    selectedScene = scene
-                                    newSceneName = ""
-                                    showingDuplicateAlert = true
-                                }
                             }
                         } header: {
                             Text("HomeKit Scenes")
+                        }
+                        .onChange(of: selectedSceneID) { oldValue, newValue in
+                            if newValue != nil {
+                                newSceneName = ""
+                                showingDuplicateAlert = true
+                            }
                         }
                     }
                 } else {
@@ -92,19 +112,21 @@ struct ContentView: View {
             .alert("Duplicate Scene", isPresented: $showingDuplicateAlert) {
                 TextField("New Scene Name", text: $newSceneName)
                 Button("Cancel", role: .cancel) {
-                    selectedScene = nil
+                    selectedSceneID = nil
                     newSceneName = ""
                 }
                 Button("Duplicate") {
-                    if let scene = selectedScene {
+                    if let sceneID = selectedSceneID,
+                       let scene = homeManager.scenes.first(where: { $0.uniqueIdentifier == sceneID }) {
                         homeManager.duplicateScene(scene, withName: newSceneName)
                     }
-                    selectedScene = nil
+                    selectedSceneID = nil
                     newSceneName = ""
                 }
                 .disabled(newSceneName.trimmingCharacters(in: .whitespaces).isEmpty)
             } message: {
-                if let sceneName = selectedScene?.name {
+                if let sceneID = selectedSceneID,
+                   let sceneName = homeManager.scenes.first(where: { $0.uniqueIdentifier == sceneID })?.name {
                     Text("Enter a name for the duplicate of '\(sceneName)'")
                 }
             }
